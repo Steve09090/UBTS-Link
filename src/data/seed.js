@@ -2,13 +2,13 @@ import { BLOOD_TYPES, shiftDate } from '../domain/constants.js';
 
 export function createSeedState() {
   const facilities = [
-    {id:'FAC-001',name:'Kampala Regional Hospital',type:'Hospital',district:'Kampala',verified:true,hubId:'FAC-003'},
+    {id:'FAC-001',name:'Mulago Referral Hospital',type:'Hospital',district:'Kampala',verified:true,hubId:'FAC-003'},
     {id:'FAC-002',name:'Mukono General Hospital',type:'Hospital',district:'Mukono',verified:true,hubId:'FAC-003'},
     {id:'FAC-003',name:'Central Region UBTS Hub',type:'UBTS Hub',district:'Kampala',verified:true},
     {id:'FAC-004',name:'Jinja Referral Hospital',type:'Hospital',district:'Jinja',verified:false,hubId:'FAC-003'}
   ];
   const staff = [
-    {id:'STF-001',facilityId:'FAC-001',name:'K. Mutesi',role:'hospital_officer',verified:true},
+    {id:'STF-001',facilityId:'FAC-002',name:'K. Mutesi',role:'hospital_officer',verified:true},
     {id:'STF-002',facilityId:'FAC-001',name:'A. Nambasa',role:'clinician',verified:true},
     {id:'STF-003',facilityId:'FAC-003',name:'D. Okello',role:'hub_staff',verified:true},
     {id:'STF-004',facilityId:'FAC-003',name:'System Administrator',role:'system_admin',verified:true},

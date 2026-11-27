@@ -9,6 +9,7 @@ import { SyncEngine } from './application/sync-engine.js';
 import { BarcodeScanner } from './external/barcode-scanner.js';
 import { NotificationGateway } from './external/notification-gateway.js';
 import { renderApplication, requestDialog, unitInspectDialog } from './ui/view.js';
+import { enhanceSelectMenus } from './ui/select-menu.js';
 import { decodeBarcodeImage, parseISBT128, generateBarcodeCanvas } from './external/isbt-scanner.js';
 
 const app = document.getElementById('app');
@@ -29,6 +30,7 @@ let filterBlood = 'all';
 let filterStatus = 'all';
 let filterTab = 'all';
 let filterDistrict = 'all';
+let queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
 let lastScannedResult = null;
 let toastTimer;
 
@@ -43,6 +45,7 @@ function render() {
     filterStatus,
     filterTab,
     filterDistrict,
+    queueFilters,
     lastScannedResult,
     reports
   });
@@ -50,6 +53,7 @@ function render() {
   app.querySelectorAll('details[data-facility-id]').forEach(item => {
     if (expandedFacilities.has(item.dataset.facilityId)) item.open = true;
   });
+  enhanceSelectMenus(app);
 }
 
 function toast(message, error = false) {
@@ -114,11 +118,18 @@ function addRequestLine(container, bloodType, quantity = 4) {
     return;
   }
   const row = rows[0].cloneNode(true);
-  row.querySelector('[name="bloodTypes[]"]').value = nextGroup;
+  const bloodTypeSelect = row.querySelector('[name="bloodTypes[]"]');
+  bloodTypeSelect.closest('.select-menu')?.replaceWith(bloodTypeSelect);
+  bloodTypeSelect.removeAttribute('data-select-menu-enhanced');
+  bloodTypeSelect.removeAttribute('aria-hidden');
+  bloodTypeSelect.hidden = false;
+  bloodTypeSelect.removeAttribute('tabindex');
+  bloodTypeSelect.value = nextGroup;
   row.querySelector('[name="unitQuantities[]"]').value = String(quantity);
   container.append(row);
+  enhanceSelectMenus(row);
   refreshRequestLineControls(container);
-  row.querySelector('[name="bloodTypes[]"]').focus();
+  row.querySelector('.select-menu-trigger')?.focus();
 }
 
 async function handleBarcodeFile(file) {
@@ -154,9 +165,10 @@ async function execute(action, id, verified, element) {
       showLowStock: session.role === 'hospital_officer',
       clinicianRequest: session.role === 'clinician'
     });
+    enhanceSelectMenus(dialogRoot);
     const requestLines = dialogRoot.querySelector('#request-lines');
     refreshRequestLineControls(requestLines);
-    requestLines?.querySelector('[name="bloodTypes[]"]')?.focus();
+    requestLines?.querySelector('.select-menu-trigger')?.focus();
     return;
   }
 
@@ -324,9 +336,14 @@ async function execute(action, id, verified, element) {
     if (input && barcode) {
       input.value = barcode;
       scanner.bind(input);
+      const movementType = document.getElementById('movement-type');
+      if (movementType) {
+        movementType.value = 'dispense';
+        movementType.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       const form = document.getElementById('movement-form');
       form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      toast(`Barcode ${barcode} loaded into Dispense Form.`);
+      toast(`Barcode ${barcode} loaded into Barcode Checkout.`);
     }
     return;
   }
@@ -360,7 +377,23 @@ async function execute(action, id, verified, element) {
     if (input && barcode) {
       input.value = barcode;
       scanner.bind(input);
+      const movementType = document.getElementById('movement-type');
+      const eventType = element?.dataset.eventType;
+      if (movementType && ['dispense', 'expire'].includes(eventType)) {
+        movementType.value = eventType;
+        movementType.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       toast(`Selected unit: ${barcode}`);
+    }
+    return;
+  }
+
+  if (action === 'select-clinician-dispense') {
+    const input = document.getElementById('clinician-dispense-barcode');
+    const barcode = element?.dataset.barcode;
+    if (input && barcode) {
+      input.value = barcode;
+      scanner.bind(input);
     }
     return;
   }
@@ -404,6 +437,7 @@ async function execute(action, id, verified, element) {
     filterStatus = 'all';
     filterTab = 'all';
     filterDistrict = 'all';
+    queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
     lastScannedResult = null;
     requisitions.autoCreateLowStock();
     alertEngine.refresh();
@@ -517,6 +551,7 @@ document.addEventListener('change', event => {
       filterStatus = 'all';
       filterTab = 'all';
       filterDistrict = 'all';
+      queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
       render();
       toast(`Switched to: ${ROLES[session.role]}`);
     } catch (error) {
@@ -524,6 +559,9 @@ document.addEventListener('change', event => {
     }
   } else if (event.target.id === 'inventory-status-filter') {
     filterStatus = event.target.value;
+    render();
+  } else if (event.target.matches('[data-queue-filter]')) {
+    queueFilters[event.target.dataset.queueFilter] = event.target.value;
     render();
   }
 });
@@ -588,6 +626,10 @@ document.addEventListener('submit', event => {
       const unit = inventory.scanMovement(data);
       render();
       toast(`${unit.bloodType} unit movement recorded: ${data.eventType}`);
+    } else if (form.id === 'clinician-dispense-form') {
+      const unit = inventory.scanClinicianDispense(data);
+      render();
+      toast(`${unit.bloodType} unit ${unit.barcode} dispensed for clinical use.`);
     } else if (form.id === 'request-form') {
       const items = [...form.querySelectorAll('.request-line')].map(row => ({
         bloodType: row.querySelector('[name="bloodTypes[]"]').value,

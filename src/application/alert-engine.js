@@ -7,7 +7,7 @@ export class AlertEngine {
   }
 
   add(data) {
-    const alert={id:makeId('ALT'),facilityId:data.facilityId,type:data.type,title:data.title,detail:data.detail,requestId:data.requestId||null,createdAt:new Date().toISOString(),resolvedAt:null};
+    const alert={id:makeId('ALT'),facilityId:data.facilityId,recipientRole:data.recipientRole||null,recipientStaffId:data.recipientStaffId||null,type:data.type,title:data.title,detail:data.detail,requestId:data.requestId||null,createdAt:new Date().toISOString(),resolvedAt:null};
     this.repository.state.alerts.unshift(alert);
     this.notificationGateway.send(alert);
     return alert;

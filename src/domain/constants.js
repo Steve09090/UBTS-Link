@@ -1,6 +1,6 @@
 export const BLOOD_TYPES = ['O+','O-','A+','A-','B+','B-','AB+','AB-'];
 export const LOW_STOCK_THRESHOLD = 20;
-export const AUTO_REQUISITION_THRESHOLD = 10;
+export const AUTO_REQUISITION_THRESHOLD = LOW_STOCK_THRESHOLD;
 export const AUTO_REQUISITION_QUANTITY = 15;
 export const STORAGE_KEY = 'ubts-link-platform-v2';
 export const ROLES = {
@@ -14,17 +14,17 @@ export const NAVIGATION = {
     ['overview','⌂','Local dashboard'],['inventory','▤','Hospital stock'],['scan','⌕','Hospital scan app'],
     ['requisitions','↗','Requisitions'],['alerts','!','Alerts'],['reports','▥','Reports & audit']
   ],
-  clinician: [['availability','⌕','Find availability'],['requisitions','↗','My requisitions'],['alerts','!','Alerts']],
+  clinician: [['availability','⌕','Find availability'],['clinician-scan','⌕','Clinician scan app'],['requisitions','↗','My requisitions'],['alerts','!','Alerts']],
   hub_staff: [
     ['hub','⌂','Hub dashboard'],['inventory','▤','Hub inventory'],['requests','↗','Approval queue'],
-    ['availability','⌕','Facility search'],['reports','▥','Reports & audit']
+    ['availability','⌕','Facility search'],['alerts','!','Notifications'],['reports','▥','Reports & audit']
   ],
   system_admin: [['facilities','◎','Facility verification'],['availability','⌕','Facility search'],['audit','◷','Audit trail']]
 };
 export const PAGE_TITLES = {
   overview:'Local stock dashboard',inventory:'Blood unit inventory',scan:'Hospital scan app',
   requisitions:'Requisition requests',alerts:'Stock and expiry alerts',reports:'Reports and audit',
-  availability:'Cross-facility availability',hub:'UBTS hub dashboard',requests:'Requisition approvals',
+  availability:'Cross-facility availability','clinician-scan':'Clinician scan app',hub:'UBTS hub dashboard',requests:'Requisition approvals',
   facilities:'Facility and staff verification',audit:'System audit trail'
 };
 export const today = () => new Date().toISOString().slice(0,10);

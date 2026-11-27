@@ -40,6 +40,18 @@ export class InventoryService {
       receivedUnit.status=receivedUnit.viralTestStatus==='negative'?'in_stock':'quarantined';
       const fulfillment=this.repository.state.fulfillments.find(item=>item.unitId===receivedUnit.id);
       this.recordEvent(receivedUnit,facility.id,staff.id,'intake',fulfillment?.id);
+      if (container.scannedUnitIds.length===container.unitIds.length) {
+        const request=this.repository.state.requisitions.find(item=>item.id===container.requestId);
+        if (request) {
+          const requester=this.repository.state.staff.find(item=>item.id===request.staffId&&item.role==='clinician');
+          const hub=this.repository.state.facilities.find(item=>item.id===facility.hubId&&item.type==='UBTS Hub'&&item.verified);
+          const eligibleCount=container.unitIds.filter(unitId=>this.repository.state.units.find(unit=>unit.id===unitId)?.status==='in_stock').length;
+          const quarantinedCount=container.unitIds.length-eligibleCount;
+          const detail=`Container ${container.id} is fully scanned: ${eligibleCount} eligible units are in stock${quarantinedCount?` and ${quarantinedCount} unit${quarantinedCount===1?' is':'s are'} quarantined`:''}.`;
+          if (requester) this.alertEngine.add({facilityId:facility.id,recipientRole:'clinician',recipientStaffId:requester.id,type:'requisition',title:'Received units are ready for clinical use',detail,requestId:request.id});
+          if (hub) this.alertEngine.add({facilityId:hub.id,recipientRole:'hub_staff',type:'requisition',title:'Received container scan completed',detail,requestId:request.id});
+        }
+      }
       this.afterStockChange();
       return receivedUnit;
     }
@@ -76,6 +88,14 @@ export class InventoryService {
     if (!container.openedAt) {
       container.openedAt=new Date().toISOString();
       container.openedBy=staff.id;
+      const request=this.repository.state.requisitions.find(item=>item.id===container.requestId);
+      if (request) {
+        const detail=`Container ${container.id} for requisition ${request.id} has been opened at ${facility.name}; barcode scans are starting.`;
+        const hub=this.repository.state.facilities.find(item=>item.id===facility.hubId&&item.type==='UBTS Hub'&&item.verified);
+        const requester=this.repository.state.staff.find(item=>item.id===request.staffId&&item.role==='clinician');
+        if (hub) this.alertEngine.add({facilityId:hub.id,recipientRole:'hub_staff',type:'requisition',title:'Hospital started container scans',detail,requestId:request.id});
+        if (requester) this.alertEngine.add({facilityId:facility.id,recipientRole:'clinician',recipientStaffId:requester.id,type:'requisition',title:'Your received units are being scanned',detail,requestId:request.id});
+      }
       this.repository.save('inventory.container_opened');
     } else if (generatedBarcodes) {
       this.repository.save('inventory.container_barcodes_generated');
@@ -88,14 +108,40 @@ export class InventoryService {
     const barcode=this.scanner.normalize(values.barcode);
     const unit=this.repository.state.units.find(item=>item.barcode.toUpperCase()===barcode&&item.facilityId===facility.id);
     if (!unit) throw new Error('No unit with this barcode is held at your facility.');
-    if (unit.status!=='in_stock') throw new Error(`This unit is ${unit.status.replace('_',' ')} and cannot be scanned again.`);
-    if (unit.viralTestStatus!=='negative') throw new Error('Only units with cleared viral screening can be dispensed.');
     const type=values.eventType;
     if (!['dispense','expire'].includes(type)) throw new Error('Choose dispense or expire.');
+    if (type==='dispense') {
+      this.assertDispensableUnit(unit);
+    } else {
+      if (!unit.expiryDate) throw new Error('This unit has no expiry date; verify its record before checkout.');
+      if (!['in_stock','expired'].includes(unit.status)) throw new Error(`This unit is ${unit.status.replace('_',' ')} and cannot be checked out as expired.`);
+      if (unit.expiryDate>today()) throw new Error('Only units at or past their expiry date can be checked out as expired.');
+      const alreadyCheckedOut=this.repository.state.scanEvents.some(event=>event.unitId===unit.id&&event.eventType==='expire'&&!event.automatic);
+      if (alreadyCheckedOut) throw new Error('This expired unit has already been checked out.');
+    }
     unit.status=type==='dispense'?'dispensed':'expired';
     this.recordEvent(unit,facility.id,staff.id,type);
     this.afterStockChange();
     return unit;
+  }
+
+  scanClinicianDispense(values) {
+    const {staff,facility}=this.auth.require('clinician');
+    const barcode=this.scanner.normalize(values.barcode);
+    const unit=this.repository.state.units.find(item=>item.barcode.toUpperCase()===barcode&&item.facilityId===facility.id);
+    if (!unit) throw new Error('No unit with this barcode is held at your facility.');
+    this.assertDispensableUnit(unit);
+    unit.status='dispensed';
+    this.recordEvent(unit,facility.id,staff.id,'dispense');
+    this.afterStockChange();
+    return unit;
+  }
+
+  assertDispensableUnit(unit) {
+    if (!unit.expiryDate) throw new Error('This unit has no expiry date; verify its record before checkout.');
+    if (unit.status!=='in_stock') throw new Error(`This unit is ${unit.status.replace('_',' ')} and cannot be dispensed.`);
+    if (unit.viralTestStatus!=='negative') throw new Error('Only units with cleared viral screening can be dispensed.');
+    if (unit.expiryDate<=today()) throw new Error('Expired units cannot be dispensed.');
   }
 
   afterStockChange() {

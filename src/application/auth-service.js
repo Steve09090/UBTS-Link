@@ -11,7 +11,15 @@ export class AuthService {
   restore() {
     try {
       const saved=JSON.parse(localStorage.getItem(SESSION_KEY));
-      if (saved && ROLES[saved.role]) return saved;
+      if (saved && ROLES[saved.role]) {
+        const staff=this.repository.state.staff.find(item=>item.id===saved.staffId);
+        if (staff && staff.facilityId!==saved.facilityId) {
+          this.session={...saved,facilityId:staff.facilityId};
+          localStorage.setItem(SESSION_KEY,JSON.stringify(this.session));
+          return this.session;
+        }
+        return saved;
+      }
     } catch {}
     return this.setRole('hospital_officer');
   }

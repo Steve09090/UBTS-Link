@@ -71,7 +71,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(420px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(34, 153, 125, 0.08), transparent 65%);
+  background: radial-gradient(420px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(213, 43, 53, 0.08), transparent 65%);
   pointer-events: none;
   opacity: 0;
   transition: opacity 220ms ease;
@@ -87,19 +87,33 @@ body {
 /* Interactive Cursor Hover Elevations */
 .metric:hover {
   transform: translateY(-2px);
-  border-color: rgba(15, 76, 61, 0.25);
-  box-shadow: 0 6px 14px -2px rgba(15, 76, 61, 0.1);
+  border-color: rgba(180, 32, 42, 0.25);
+  box-shadow: 0 6px 14px -2px rgba(180, 32, 42, 0.1);
 }
 
 .panel:hover {
-  border-color: rgba(15, 76, 61, 0.18);
+  border-color: rgba(180, 32, 42, 0.18);
   box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.04);
 }
 
 .chip:hover {
   transform: translateY(-1px);
-  border-color: var(--green-600);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+  border-color: var(--brand-600);
+  box-shadow: 0 3px 9px rgba(139, 23, 31, 0.12);
+}
+
+.nav-list button {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(.2, .75, .25, 1);
+}
+
+.nav-list button:focus-visible {
+  outline: 2px solid rgba(255, 217, 220, 0.85);
+  outline-offset: 2px;
 }
 
 .blood:hover {
@@ -115,8 +129,8 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background-color: #f1f8f4;
-  box-shadow: inset 3px 0 0 var(--green-600);
+  background-color: #f8f4f5;
+  box-shadow: inset 3px 0 0 var(--brand-600);
 }
 
 /* Subtle Shimmer on Primary Button Hover */
@@ -128,7 +142,7 @@ tbody tr:hover {
 }
 
 .btn:hover {
-  transform: translateY(-1.5px);
+  transform: translateY(-2px);
 }
 
 .btn::after {
@@ -158,7 +172,7 @@ tbody tr:hover {
 
 .facility-card[open] > .facility-summary {
   border-bottom: 1px solid var(--line);
-  background: #f4f8f5;
+  background: #faf5f5;
 }
 
 .facility-chevron {

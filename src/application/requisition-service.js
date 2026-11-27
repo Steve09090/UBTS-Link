@@ -11,6 +11,24 @@ export class RequisitionService {
     return this.repository.state.requisitions.some(request=>request.facilityId===facilityId&&request.bloodType===bloodType&&!['rejected','fulfilled'].includes(request.status));
   }
 
+  linkedHub(facility) {
+    return this.repository.state.facilities.find(item=>item.id===facility?.hubId&&item.type==='UBTS Hub'&&item.verified);
+  }
+
+  notifyRole(facilityId,recipientRole,request,title,detail,recipientStaffId=null) {
+    this.alertEngine.add({facilityId,recipientRole,recipientStaffId,type:'requisition',title,detail,requestId:request.id});
+  }
+
+  notifyRequester(request,title,detail) {
+    const requester=this.repository.state.staff.find(item=>item.id===request.staffId);
+    if (requester) this.notifyRole(request.facilityId,requester.role,request,title,detail,requester.id);
+  }
+
+  notifyClinicianRequester(request,title,detail) {
+    const requester=this.repository.state.staff.find(item=>item.id===request.staffId&&item.role==='clinician');
+    if (requester) this.notifyRole(request.facilityId,'clinician',request,title,detail,requester.id);
+  }
+
   submit({bloodType,unitsRequested,urgency='routine'}) {
     return this.submitMany([{bloodType,unitsRequested}],urgency)[0];
   }
@@ -19,6 +37,8 @@ export class RequisitionService {
     const {staff,facility}=this.auth.require('hospital_officer','clinician');
     if (!Array.isArray(items)||items.length<1) throw new Error('Add at least one blood group to the requisition.');
     if (!['routine','urgent','emergency'].includes(urgency)) throw new Error('Select a valid urgency level.');
+    const hub=staff.role==='hospital_officer'?this.linkedHub(facility):null;
+    if (staff.role==='hospital_officer'&&!hub) throw new Error('Your facility has no verified UBTS Hub linked for requisitions.');
     const selectedGroups=new Set();
     const normalizedItems=items.map(({bloodType,unitsRequested})=>{
       const quantity=Number(unitsRequested);
@@ -35,7 +55,11 @@ export class RequisitionService {
     }));
     this.repository.state.requisitions.unshift(...requests);
     for (const request of requests) {
-      this.alertEngine.add({facilityId:facility.id,type:'requisition',title:'Requisition submitted',detail:`${request.unitsRequested} ${request.bloodType} units requested by ${staff.name}.`,requestId:request.id});
+      const approvalFacility=staff.role==='clinician'?facility:hub;
+      const recipientRole=staff.role==='clinician'?'hospital_officer':'hub_staff';
+      const detail=`${request.unitsRequested} ${request.bloodType} units requested by ${staff.name} at ${facility.name}.`;
+      this.notifyRole(approvalFacility.id,recipientRole,request,staff.role==='clinician'?'Clinician requisition awaiting approval':'Requisition awaiting UBTS Hub review',detail);
+      this.notifyRequester(request,'Requisition submitted',staff.role==='clinician'?`${request.unitsRequested} ${request.bloodType} units are awaiting approval by the Hospital / Blood Bank Officer.`:`${request.unitsRequested} ${request.bloodType} units were submitted to the UBTS Hub.`);
     }
     this.repository.save('requisition.created');
     return requests;
@@ -52,14 +76,14 @@ export class RequisitionService {
         if (pendingAutomatic) {
           if (pendingAutomatic.unitsRequested!==AUTO_REQUISITION_QUANTITY) {
             pendingAutomatic.unitsRequested=AUTO_REQUISITION_QUANTITY;
-            this.alertEngine.add({facilityId:linkedHub.id,type:'requisition',title:'Automatic requisition updated',detail:`${facility.name} has ${count} safe ${bloodType} units; the pending automatic request is now ${AUTO_REQUISITION_QUANTITY} units.`,requestId:pendingAutomatic.id});
+            this.alertEngine.add({facilityId:linkedHub.id,recipientRole:'hub_staff',type:'requisition',title:'Automatic requisition updated',detail:`${facility.name} has ${count} safe ${bloodType} units; the pending automatic request is now ${AUTO_REQUISITION_QUANTITY} units.`,requestId:pendingAutomatic.id});
           }
           continue;
         }
         if (this.activeFor(facility.id,bloodType)) continue;
         const request={id:makeId('REQ'),facilityId:facility.id,staffId:null,bloodType,unitsRequested:AUTO_REQUISITION_QUANTITY,urgency:count<=2?'urgent':'routine',status:'awaiting_hub_review',requestTime:new Date().toISOString(),automated:true};
         this.repository.state.requisitions.unshift(request);
-        this.alertEngine.add({facilityId:linkedHub.id,type:'requisition',title:'Automatic requisition received',detail:`${facility.name} has ${count} safe ${bloodType} units; a request for ${AUTO_REQUISITION_QUANTITY} units is awaiting hub review.`,requestId:request.id});
+        this.alertEngine.add({facilityId:linkedHub.id,recipientRole:'hub_staff',type:'requisition',title:'Automatic requisition received',detail:`${facility.name} has ${count} safe ${bloodType} units; a request for ${AUTO_REQUISITION_QUANTITY} units is awaiting hub review.`,requestId:request.id});
       }
     }
   }
@@ -68,8 +92,17 @@ export class RequisitionService {
     const {facility}=this.auth.require('hospital_officer');
     const request=this.find(requestId);
     if (request.facilityId!==facility.id||request.status!=='awaiting_facility_review') throw new Error('This request is not awaiting review at your facility.');
+    const hub=decision==='approve'?this.linkedHub(facility):null;
+    if (decision==='approve'&&!hub) throw new Error('Your facility has no verified UBTS Hub linked for requisitions.');
     request.status=decision==='approve'?'awaiting_hub_review':'rejected';
     request.reviewedAt=new Date().toISOString();
+    if (decision==='approve') {
+      const detail=`${facility.name} approved ${request.unitsRequested} ${request.bloodType} units and forwarded the request for hub review.`;
+      this.notifyRole(hub.id,'hub_staff',request,'Hospital-approved requisition awaiting hub review',detail);
+      this.notifyClinicianRequester(request,'Hospital approved your requisition',detail);
+    } else {
+      this.notifyClinicianRequester(request,'Hospital did not approve your requisition',`${facility.name} rejected your request for ${request.unitsRequested} ${request.bloodType} units.`);
+    }
     this.repository.save('requisition.facility_reviewed');
   }
 
@@ -81,6 +114,11 @@ export class RequisitionService {
     if (request.status!=='awaiting_hub_review') throw new Error('This request is no longer awaiting hub review.');
     request.status=decision==='approve'?'approved':'rejected';
     request.hubDecisionAt=new Date().toISOString();
+    const detail=decision==='approve'
+      ? `${hub.name} approved ${request.unitsRequested} ${request.bloodType} units; the request is awaiting dispatch.`
+      : `${hub.name} rejected the request for ${request.unitsRequested} ${request.bloodType} units.`;
+    this.notifyRole(hospital.id,'hospital_officer',request,decision==='approve'?'UBTS Hub approved requisition':'UBTS Hub rejected requisition',detail);
+    this.notifyClinicianRequester(request,decision==='approve'?'UBTS Hub approved your requisition':'UBTS Hub rejected your requisition',detail);
     this.repository.save('requisition.hub_reviewed');
   }
 
@@ -99,6 +137,9 @@ export class RequisitionService {
       this.repository.state.scanEvents.unshift({id:makeId('SCN'),unitId:unit.id,facilityId:hub.id,fulfillmentId:fulfillment.id,staffId:this.auth.current().staffId,eventType:'transfer',timestamp:new Date().toISOString()});
     }
     request.status='dispatched';
+    const detail=`${request.unitsRequested} ${request.bloodType} units for ${hospital.name} have been dispatched. The Blood Bank Officer should confirm receipt.`;
+    this.notifyRole(hospital.id,'hospital_officer',request,'Requisition dispatched; receipt confirmation needed',detail);
+    this.notifyClinicianRequester(request,'Your requisition has been dispatched',detail);
     this.repository.save('requisition.dispatched');
   }
 
@@ -122,6 +163,11 @@ export class RequisitionService {
       item.status='received';item.receivingTime=new Date().toISOString();
     }
     request.status='fulfilled';
+    const detail=`Container ${container.id} with ${unitIds.length} ${request.bloodType} units was received at ${facility.name} and is ready for barcode scans.`;
+    this.notifyRole(facility.id,'hospital_officer',request,'Received container ready for barcode scanning',detail);
+    const hub=this.linkedHub(facility);
+    if (hub) this.notifyRole(hub.id,'hub_staff',request,'Hospital confirmed requisition receipt',detail);
+    this.notifyClinicianRequester(request,'Your requisition has been received',detail);
     this.repository.save('requisition.received');
     return container;
   }

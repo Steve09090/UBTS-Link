@@ -6,7 +6,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character =>
 
 // Professional SVG Icon Library (Zero Emojis)
 export const ICONS = {
-  logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20" stroke="#34d399" stroke-width="2.5"/><circle cx="12" cy="12" r="3" fill="#be123c" stroke="#ffffff" stroke-width="1.2"/></svg>`,
+  logo: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.25C12 2.25 5.5 10.15 5.5 15.25a6.5 6.5 0 0 0 13 0C18.5 10.15 12 2.25 12 2.25Z" fill="#d71920" stroke="#ffffff" stroke-width="1"/><path d="M12 12v6M9 15h6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   overview: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
   hub: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
   inventory: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
@@ -80,8 +80,30 @@ const heading = (eyebrow, title, description, actions = '') => `
 const panel = (title, note, body, action = '') =>
   `<section class="panel"><div class="panel-head"><div><span class="panel-title">${title}</span>${note ? ` <span class="panel-note">· ${note}</span>` : ''}</div>${action}</div>${body}</section>`;
 
-const metric = (label, value, note, kind = '') =>
-  `<article class="metric ${kind}"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-note">${note}</div></article>`;
+const metricIcons = {
+  'Available Safe Units': ICONS.droplet,
+  'Below Reorder Threshold': ICONS.warning,
+  'Expiring Within 7 Days': ICONS.audit,
+  'Active Facility Alerts': ICONS.alerts,
+  'Total Hub Stock': ICONS.droplet,
+  'Awaiting Hub Review': ICONS.requests,
+  'Hospitals Served': ICONS.facilities,
+  'Network Stock Alerts': ICONS.alerts,
+  'Available Safe Stock': ICONS.droplet,
+  'Expired / Unavailable': ICONS.warning,
+  'Requisition Records': ICONS.requisitions
+};
+
+const metric = (label, value, note, kind = '') => `
+  <article class="metric ${kind}">
+    <div class="metric-top">
+      <div class="metric-label">${label}</div>
+      <span class="metric-icon" aria-hidden="true">${metricIcons[label] || ICONS.info}</span>
+    </div>
+    <div class="metric-value">${value}</div>
+    <div class="metric-note">${note}</div>
+  </article>
+`;
 
 function daysUntil(dateString) {
   const diffTime = new Date(`${dateString}T00:00:00`) - new Date(`${today()}T00:00:00`);
@@ -256,7 +278,13 @@ function renderAlerts(alerts, state) {
     </div>
   `).join('');
 
-  return rows || '<div class="empty">No active stock or expiry alerts. All levels within safe clinical bounds.</div>';
+  return rows || '<div class="empty">No active workflow or stock notifications for this account.</div>';
+}
+
+function canViewAlert(alert, session) {
+  if (alert.recipientRole && alert.recipientRole !== session.role) return false;
+  if (alert.recipientStaffId && alert.recipientStaffId !== session.staffId) return false;
+  return session.role === 'hub_staff' || alert.facilityId === session.facilityId;
 }
 
 // -----------------------------------------------------------------------
@@ -286,7 +314,7 @@ function overviewPage(state, session) {
   const stock = units.filter(unit => unit.status === 'in_stock' && unit.expiryDate > today());
   const expiring = stock.filter(unit => unit.expiryDate <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
   const requests = state.requisitions.filter(item => item.facilityId === session.facilityId).slice(0, 6);
-  const alerts = state.alerts.filter(item => item.facilityId === session.facilityId && !item.resolvedAt).slice(0, 5);
+  const alerts = state.alerts.filter(item => canViewAlert(item, session) && !item.resolvedAt).slice(0, 5);
 
   const groupRows = BLOOD_TYPES.map(type => {
     const count = stock.filter(unit => unit.bloodType === type).length;
@@ -345,7 +373,7 @@ function overviewPage(state, session) {
     </section>
 
     <div class="columns">
-      ${panel('Stock by Blood Group', `Live inventory against ${LOW_STOCK_THRESHOLD}-unit reorder point`, `
+      ${panel('Stock by Blood Group', `Automatic UBTS Hub requisition at ${LOW_STOCK_THRESHOLD} safe units or fewer`, `
         <div class="table-scroll">
           <table>
             <thead>
@@ -427,8 +455,9 @@ function inventoryPage(state, session, query, filterBlood = 'all', filterStatus 
 // -----------------------------------------------------------------------
 function scanPage(state, session, lastScannedResult) {
   const groups = BLOOD_TYPES.map(type => `<option value="${type}">${type}</option>`).join('');
-  const facilityUnits = state.units.filter(u => u.facilityId === session.facilityId && u.status === 'in_stock');
-  const sampleBarcodes = facilityUnits.slice(0, 4);
+  const facilityUnits = state.units.filter(u => u.facilityId === session.facilityId);
+  const dispensableUnits = facilityUnits.filter(u => u.status === 'in_stock' && u.viralTestStatus === 'negative' && u.expiryDate > today()).slice(0, 4);
+  const expiredUnits = facilityUnits.filter(u => ['in_stock', 'expired'].includes(u.status) && u.expiryDate <= today()).slice(0, 4);
   const receivedContainers = (state.receivedContainers || []).filter(item => item.facilityId === session.facilityId);
   const pendingContainers = receivedContainers.filter(item => item.scannedUnitIds.length < item.unitIds.length);
 
@@ -478,7 +507,7 @@ function scanPage(state, session, lastScannedResult) {
 
             <div class="scan-data-column">
               <div class="extracted-head">
-                <span class="eyebrow" style="color:var(--green-700);">Extracted Clinical Data Elements</span>
+                <span class="eyebrow" style="color:var(--brand-700);">Extracted Clinical Data Elements</span>
                 <div class="extracted-barcode-title">
                   <code>${escapeHtml(lastScannedResult.barcode)}</code>
                   ${lastScannedResult.isKnownUnit
@@ -524,7 +553,7 @@ function scanPage(state, session, lastScannedResult) {
                   &rarr; Load into Intake Form
                 </button>
                 <button type="button" class="btn btn-secondary btn-small" data-action="apply-scan-dispense" data-barcode="${escapeHtml(lastScannedResult.barcode)}">
-                  &rarr; Load into Dispense Form
+                  &rarr; Load into Barcode Checkout
                 </button>
                 ${lastScannedResult.isKnownUnit ? `
                   <button type="button" class="btn btn-secondary btn-small" data-action="inspect-unit" data-barcode="${escapeHtml(lastScannedResult.barcode)}">
@@ -652,32 +681,47 @@ function scanPage(state, session, lastScannedResult) {
         </form>
       </section>
 
-      <!-- Dispense / Expire Movement Panel -->
+      <!-- Barcode Checkout Panel -->
       <section class="panel">
         <div class="panel-head">
           <div>
-            <span class="panel-title">Dispense or Expire</span>
-            <span class="panel-note">· Record patient issue or disposal</span>
+            <span class="panel-title">Barcode Checkout</span>
+            <span class="panel-note">· Dispense a safe unit or check out one that has expired</span>
           </div>
         </div>
 
         <form id="movement-form" class="panel-body">
-          <div class="scan-box" style="background:#0f172a;">
-            <div class="scan-laser" style="background:#3b82f6; box-shadow:0 0 8px #3b82f6;"></div>
+          <div class="scan-box">
+            <div class="scan-laser"></div>
             <div class="barcode-sim"></div>
           </div>
 
           <div class="scan-mark">
-            <span class="scan-dot" style="background:#3b82f6;"></span>
-            <span>Scan barcode of an in-stock unit held at this facility</span>
+            <span class="scan-dot"></span>
+            <span>Scan or enter the barcode of a unit held at this facility</span>
           </div>
 
-          ${sampleBarcodes.length > 0 ? `
+          <p class="panel-note">Dispensing requires cleared screening and an expiry date after today. Expired checkout is allowed only on or after the unit's expiry date.</p>
+
+          ${dispensableUnits.length > 0 ? `
             <div style="margin-bottom:10px;">
-              <span class="filter-label">Quick-Pick In-Stock Unit:</span>
+              <span class="filter-label">Ready to dispense:</span>
               <div class="quick-scan-chips">
-                ${sampleBarcodes.map(u => `
-                  <button type="button" class="chip" data-action="select-stock-barcode" data-barcode="${escapeHtml(u.barcode)}">
+                ${dispensableUnits.map(u => `
+                  <button type="button" class="chip" data-action="select-stock-barcode" data-event-type="dispense" data-barcode="${escapeHtml(u.barcode)}">
+                    ${escapeHtml(u.barcode)} (${escapeHtml(u.bloodType)})
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${expiredUnits.length > 0 ? `
+            <div style="margin-bottom:10px;">
+              <span class="filter-label">Expired units to check out:</span>
+              <div class="quick-scan-chips">
+                ${expiredUnits.map(u => `
+                  <button type="button" class="chip" data-action="select-stock-barcode" data-event-type="expire" data-barcode="${escapeHtml(u.barcode)}">
                     ${escapeHtml(u.barcode)} (${escapeHtml(u.bloodType)})
                   </button>
                 `).join('')}
@@ -687,15 +731,15 @@ function scanPage(state, session, lastScannedResult) {
 
           <div class="form-grid">
             <div class="field full">
-              <label for="movement-barcode">IST-128 Barcode</label>
-              <input id="movement-barcode" name="barcode" placeholder="Scan unit barcode to dispense" required autocomplete="off">
+              <label for="movement-barcode">Unit Barcode</label>
+              <input id="movement-barcode" name="barcode" placeholder="Scan or enter unit barcode" required autocomplete="off">
             </div>
 
             <div class="field full">
-              <label for="movement-type">Movement Action</label>
+              <label for="movement-type">Checkout Action</label>
               <select id="movement-type" name="eventType">
-                <option value="dispense">Dispense to patient (Ward / Surgery)</option>
-                <option value="expire">Mark expired / Discard unit</option>
+                <option value="dispense">Dispense safe unit to patient</option>
+                <option value="expire">Check out expired unit for disposal</option>
               </select>
             </div>
           </div>
@@ -703,7 +747,7 @@ function scanPage(state, session, lastScannedResult) {
           <div class="form-error" id="movement-error" role="alert"></div>
 
           <div class="form-actions">
-            <button class="btn btn-primary" type="submit">Record Unit Movement</button>
+            <button class="btn btn-primary" type="submit">Complete Barcode Checkout</button>
           </div>
         </form>
       </section>
@@ -711,10 +755,67 @@ function scanPage(state, session, lastScannedResult) {
   `;
 }
 
+function clinicianScanPage(state, session) {
+  const facility = state.facilities.find(item => item.id === session.facilityId);
+  const dispensableUnits = state.units
+    .filter(unit => unit.facilityId === session.facilityId && unit.status === 'in_stock' && unit.viralTestStatus === 'negative' && unit.expiryDate > today())
+    .slice(0, 4);
+
+  return `
+    ${heading('Clinical Dispensing', 'Clinician Scan App', `${facility?.name || 'Your hospital'} · dispense only screened, unexpired units held at this facility.`)}
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="panel-title">Dispense for Clinical Use</span>
+          <span class="panel-note">· Scan the unit you are about to use</span>
+        </div>
+      </div>
+
+      <form id="clinician-dispense-form" class="panel-body">
+        <div class="scan-box">
+          <div class="scan-laser"></div>
+          <div class="barcode-sim"></div>
+        </div>
+
+        <div class="scan-mark">
+          <span class="scan-dot"></span>
+          <span>Scan a unit barcode from your hospital's inventory</span>
+        </div>
+
+        <p class="panel-note">This scanner accepts only safe, screened, unexpired stock at your assigned hospital. Each successful scan records a dispense and removes that unit from available stock.</p>
+
+        ${dispensableUnits.length ? `
+          <div style="margin-bottom:10px;">
+            <span class="filter-label">Eligible units at your hospital:</span>
+            <div class="quick-scan-chips">
+              ${dispensableUnits.map(unit => `
+                <button type="button" class="chip" data-action="select-clinician-dispense" data-barcode="${escapeHtml(unit.barcode)}">
+                  ${escapeHtml(unit.barcode)} (${escapeHtml(unit.bloodType)})
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : '<div class="empty">No screened, unexpired units are currently available at your hospital.</div>'}
+
+        <div class="field">
+          <label for="clinician-dispense-barcode">Unit Barcode</label>
+          <input id="clinician-dispense-barcode" name="barcode" placeholder="Scan or enter unit barcode" required autocomplete="off">
+        </div>
+
+        <div class="form-error" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Confirm Dispense for Use</button>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
 // -----------------------------------------------------------------------
 // 4. Requisitions Page
 // -----------------------------------------------------------------------
-function requestsPage(state, session, filterTab = 'all') {
+function requestsPage(state, session, filterTab = 'all', queueFilters = {}) {
   let requests = state.requisitions;
   if (session.role === 'hospital_officer') requests = requests.filter(item => item.facilityId === session.facilityId);
   if (session.role === 'clinician') requests = requests.filter(item => item.staffId === session.staffId);
@@ -729,6 +830,37 @@ function requestsPage(state, session, filterTab = 'all') {
   } else if (filterTab === 'fulfilled') {
     filteredRequests = requests.filter(r => ['fulfilled', 'received'].includes(r.status));
   }
+
+  const { bloodType = 'all', urgency = 'all', requestedWithin = 'all', facilityId = 'all', sort = 'newest' } = queueFilters;
+  if (session.role === 'hub_staff') {
+    const now = Date.now();
+    const dateRanges = { day: 24 * 60 * 60 * 1000, week: 7 * 24 * 60 * 60 * 1000, month: 30 * 24 * 60 * 60 * 1000 };
+    filteredRequests = filteredRequests.filter(request => {
+      if (bloodType !== 'all' && request.bloodType !== bloodType) return false;
+      if (urgency !== 'all' && request.urgency !== urgency) return false;
+      if (facilityId !== 'all' && request.facilityId !== facilityId) return false;
+      if (requestedWithin === 'all') return true;
+
+      const requestTime = new Date(request.requestTime).getTime();
+      if (!Number.isFinite(requestTime)) return false;
+      if (requestedWithin === 'older') return requestTime < now - dateRanges.month;
+      return now - requestTime <= dateRanges[requestedWithin] && requestTime <= now;
+    });
+    filteredRequests = [...filteredRequests].sort((a, b) => {
+      const timeA = new Date(a.requestTime).getTime();
+      const timeB = new Date(b.requestTime).getTime();
+      const validA = Number.isFinite(timeA) ? timeA : -Infinity;
+      const validB = Number.isFinite(timeB) ? timeB : -Infinity;
+      return (sort === 'oldest' ? validA - validB : validB - validA);
+    });
+  }
+
+  const queueFacilities = session.role === 'hub_staff'
+    ? [...new Map(requests.map(request => {
+      const facility = state.facilities.find(item => item.id === request.facilityId);
+      return facility ? [facility.id, facility] : null;
+    }).filter(Boolean)).values()].sort((a, b) => a.name.localeCompare(b.name))
+    : [];
 
   const action = session.role === 'clinician' || session.role === 'hospital_officer'
     ? `<button class="btn btn-primary" data-action="open-request">＋ New Requisition</button>`
@@ -759,6 +891,51 @@ function requestsPage(state, session, filterTab = 'all') {
         <button type="button" class="chip ${filterTab === 'fulfilled' ? 'active' : ''}" data-filter-tab="fulfilled">Fulfilled (${requests.filter(r => ['fulfilled', 'received'].includes(r.status)).length})</button>
       </div>
 
+      ${session.role === 'hub_staff' ? `
+        <div class="queue-filter-row" role="group" aria-label="Filter hub requests">
+          <label class="queue-filter">
+            <span>Blood type</span>
+            <select class="select" data-queue-filter="bloodType" aria-label="Filter by blood type">
+              <option value="all" ${bloodType === 'all' ? 'selected' : ''}>All blood types</option>
+              ${BLOOD_TYPES.map(type => `<option value="${type}" ${bloodType === type ? 'selected' : ''}>${type}</option>`).join('')}
+            </select>
+          </label>
+          <label class="queue-filter">
+            <span>Urgency</span>
+            <select class="select" data-queue-filter="urgency" aria-label="Filter by urgency">
+              <option value="all" ${urgency === 'all' ? 'selected' : ''}>All urgency levels</option>
+              <option value="emergency" ${urgency === 'emergency' ? 'selected' : ''}>Emergency</option>
+              <option value="urgent" ${urgency === 'urgent' ? 'selected' : ''}>Urgent</option>
+              <option value="routine" ${urgency === 'routine' ? 'selected' : ''}>Routine</option>
+            </select>
+          </label>
+          <label class="queue-filter">
+            <span>Requested</span>
+            <select class="select" data-queue-filter="requestedWithin" aria-label="Filter by request time">
+              <option value="all" ${requestedWithin === 'all' ? 'selected' : ''}>Any time</option>
+              <option value="day" ${requestedWithin === 'day' ? 'selected' : ''}>Last 24 hours</option>
+              <option value="week" ${requestedWithin === 'week' ? 'selected' : ''}>Last 7 days</option>
+              <option value="month" ${requestedWithin === 'month' ? 'selected' : ''}>Last 30 days</option>
+              <option value="older" ${requestedWithin === 'older' ? 'selected' : ''}>Older than 30 days</option>
+            </select>
+          </label>
+          <label class="queue-filter">
+            <span>Facility</span>
+            <select class="select" data-queue-filter="facilityId" aria-label="Filter by facility">
+              <option value="all" ${facilityId === 'all' ? 'selected' : ''}>All facilities</option>
+              ${queueFacilities.map(facility => `<option value="${escapeHtml(facility.id)}" ${facilityId === facility.id ? 'selected' : ''}>${escapeHtml(facility.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="queue-filter">
+            <span>Sort by time</span>
+            <select class="select" data-queue-filter="sort" aria-label="Sort requests by time">
+              <option value="newest" ${sort === 'newest' ? 'selected' : ''}>Newest first</option>
+              <option value="oldest" ${sort === 'oldest' ? 'selected' : ''}>Oldest first</option>
+            </select>
+          </label>
+        </div>
+      ` : ''}
+
       ${renderRequests(filteredRequests, state, session, true)}
     </section>
   `;
@@ -788,8 +965,8 @@ function availabilityPage(state, query, filterDistrict = 'all') {
 
     const bloodCells = BLOOD_TYPES.map(type => {
       const c = counts[type];
-      const color = c >= 7 ? '#059669' : c > 0 ? '#d97706' : '#94a3b8';
-      const bg = c >= 7 ? '#ecfdf5' : c > 0 ? '#fffbeb' : '#f8fafc';
+      const color = c >= 7 ? '#1d4ed8' : c > 0 ? '#d97706' : '#94a3b8';
+      const bg = c >= 7 ? '#eff6ff' : c > 0 ? '#fffbeb' : '#f8fafc';
       return `
         <td style="text-align:center;">
           <span style="display:inline-block; min-width:26px; padding:2px 4px; border-radius:2px; font-weight:700; color:${color}; background:${bg};">
@@ -919,11 +1096,11 @@ function hubPage(state, session) {
 // 7. Alerts Page
 // -----------------------------------------------------------------------
 function alertsPage(state, session) {
-  const alerts = state.alerts.filter(item => session.role === 'hub_staff' || item.facilityId === session.facilityId);
+  const alerts = state.alerts.filter(item => canViewAlert(item, session));
   const activeAlerts = alerts.filter(item => !item.resolvedAt);
 
   return `
-    ${heading('Notifications', 'Stock & Expiry Alert Center', 'Continuous threshold evaluation engine alerting on stock depletions and shelf-life expirations.')}
+    ${heading('Notifications', 'Workflow & Alert Center', 'Requisition, approval, dispatch, receipt, scan, stock, and expiry updates are routed to the associated roles.')}
 
     ${panel('Active Notifications Inbox', `${activeAlerts.length} active · ${alerts.length} historical`, renderAlerts(alerts, state))}
 
@@ -1046,14 +1223,14 @@ function auditPage(state, reports) {
 // -----------------------------------------------------------------------
 // Main Application Shell
 // -----------------------------------------------------------------------
-export function renderApplication({ state, session, page, query, filterBlood, filterStatus, filterTab, filterDistrict, lastScannedResult, reports }) {
+export function renderApplication({ state, session, page, query, filterBlood, filterStatus, filterTab, filterDistrict, queueFilters, lastScannedResult, reports }) {
   const pageAllowed = NAVIGATION[session.role].some(item => item[0] === page);
   const activePage = pageAllowed ? page : NAVIGATION[session.role][0][0];
   const currentFacility = state.facilities.find(item => item.id === session.facilityId);
   const currentStaff = state.staff.find(item => item.id === session.staffId);
 
   // Dynamic Badge Counters
-  const activeAlertsCount = state.alerts.filter(a => !a.resolvedAt && (session.role === 'hub_staff' || a.facilityId === session.facilityId)).length;
+  const activeAlertsCount = state.alerts.filter(a => !a.resolvedAt && canViewAlert(a,session)).length;
   const pendingRequestsCount = state.requisitions.filter(r =>
     (session.role === 'hub_staff' && r.status === 'awaiting_hub_review') ||
     (session.role === 'hospital_officer' && r.facilityId === session.facilityId && r.status === 'awaiting_facility_review')
@@ -1063,8 +1240,9 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
     overview: () => overviewPage(state, session),
     inventory: () => inventoryPage(state, session, query, filterBlood, filterStatus),
     scan: () => scanPage(state, session, lastScannedResult),
-    requisitions: () => requestsPage(state, session, filterTab),
-    requests: () => requestsPage(state, session, filterTab),
+    'clinician-scan': () => clinicianScanPage(state, session),
+    requisitions: () => requestsPage(state, session, filterTab, queueFilters),
+    requests: () => requestsPage(state, session, filterTab, queueFilters),
     availability: () => availabilityPage(state, query, filterDistrict),
     hub: () => hubPage(state, session),
     alerts: () => alertsPage(state, session),
@@ -1082,7 +1260,7 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
   }).format(new Date());
 
   const links = NAVIGATION[session.role].map(([id, legacyIcon, label]) => {
-    const iconSvg = ICONS[id] || ICONS.overview;
+    const iconSvg = ICONS[id] || (id === 'clinician-scan' ? ICONS.scan : ICONS.overview);
     let badgeHtml = '';
     if (id === 'alerts' && activeAlertsCount > 0) {
       badgeHtml = `<span class="nav-badge alert">${activeAlertsCount}</span>`;
@@ -1105,7 +1283,7 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
       <aside class="rail">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            ${ICONS.logo}
+            <img src="src/ui/assets/ubts-logo.png" alt="">
           </div>
           <div class="brand-text">
             <div class="brand-name">UBTS-Link</div>
