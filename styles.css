@@ -540,23 +540,6 @@ select option:checked {
   background: #3b82f6;
 }
 
-.role-picker {
-  height: 32px;
-  padding: 0 36px 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background-color: var(--surface);
-  color: var(--ink);
-  font-size: 11.5px;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-  transition: all 140ms ease;
-}
-
-.role-picker:hover {
-  border-color: var(--brand-600);
-}
-
 .demo-label {
   padding: 2px 6px;
   border-radius: var(--radius-xs);
@@ -2188,12 +2171,6 @@ tbody tr:last-child td {
   transform: rotate(225deg);
 }
 
-.select-menu-trigger.role-picker {
-  height: 32px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
 .select-menu-trigger.select {
   height: 32px;
   padding: 0 12px;
@@ -2327,5 +2304,361 @@ tbody tr:last-child td {
   .select-menu-option:focus-visible {
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+.signin-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 24px 24px;
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(213, 43, 53, 0.1), transparent 34%),
+    radial-gradient(ellipse at 92% 88%, rgba(139, 23, 31, 0.08), transparent 36%),
+    var(--paper);
+}
+
+.signin-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: url("src/ui/assets/signin-blood-background.jpeg") center / cover no-repeat;
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.signin-header {
+  position: absolute;
+  top: clamp(18px, 4vw, 36px);
+  right: clamp(18px, 4vw, 48px);
+  left: clamp(18px, 4vw, 48px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.signin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(440px, 100%);
+  padding: clamp(28px, 5vw, 46px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 243, 243, 0.94)),
+    var(--surface);
+}
+
+.signin-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.signin-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+}
+
+.signin-brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.signin-brand > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.signin-brand strong {
+  color: var(--brand-900);
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+
+.signin-brand small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.signin-intro {
+  margin: 0 0 24px;
+}
+
+.signin-kicker {
+  color: var(--brand-700);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.signin-intro h1 {
+  margin: 8px 0;
+  color: var(--ink);
+  letter-spacing: -0.8px;
+}
+
+.signin-intro h1 {
+  font-size: clamp(28px, 3vw, 36px);
+}
+
+.signin-intro p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.signin-form {
+  display: grid;
+  gap: 16px;
+}
+
+.signin-form .field {
+  margin: 0;
+}
+
+.signin-form .field label {
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.signin-form .field input {
+  min-height: 44px;
+  border-radius: var(--radius-md);
+}
+
+.signin-submit {
+  min-height: 44px;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+/* From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/loud-puma-8
+   MIT License, Copyright (c) gharsh11032000 (Harsh Gupta) */
+.signin-role-menu {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  color: var(--ink);
+}
+
+.signin-role-trigger {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 112px;
+  padding: 11px 18px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-trigger::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--brand-700);
+  transition: transform 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-trigger svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  transition: transform 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-menu.is-open .signin-role-trigger {
+  border-color: var(--brand-700);
+  border-radius: 12px 12px 0 0;
+  color: #fff;
+}
+
+.signin-role-menu.is-open .signin-role-trigger::after {
+  transform: scaleX(1);
+  transform-origin: right;
+}
+
+.signin-role-menu.is-open .signin-role-trigger svg {
+  transform: rotate(-180deg);
+}
+
+.signin-role-trigger:focus-visible,
+.signin-role-option:focus-visible {
+  outline: 3px solid var(--brand-200);
+  outline-offset: 2px;
+}
+
+.signin-role-submenu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 240px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-12px);
+  transform-origin: top;
+  transition: all 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+  pointer-events: none;
+}
+
+.signin-role-menu.is-open .signin-role-submenu {
+  border-color: var(--brand-700);
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.signin-role-option {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 11px 16px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid var(--line-light);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-option:last-child {
+  border-bottom: 0;
+}
+
+.signin-role-option::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--brand-700);
+  transition: transform 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-option span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.signin-role-option small {
+  color: var(--muted);
+  font-size: 10px;
+  transition: color 0.48s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.signin-role-option:hover,
+.signin-role-option:focus-visible {
+  color: #fff;
+}
+
+.signin-role-option:hover::before,
+.signin-role-option:focus-visible::before {
+  transform: scaleX(1);
+  transform-origin: right;
+}
+
+.signin-role-option:hover small,
+.signin-role-option:focus-visible small {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.signin-security-note {
+  width: min(440px, 100%);
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+  line-height: 1.55;
+}
+
+@media (max-width: 520px) {
+  .signin-page {
+    padding: 90px 16px 20px;
+  }
+
+  .signin-header {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+    gap: 10px;
+  }
+
+  .signin-brand {
+    gap: 8px;
+  }
+
+  .signin-brand-mark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .signin-role-trigger {
+    min-width: 96px;
+    padding: 10px 13px;
+  }
+
+  .signin-role-submenu {
+    width: min(240px, calc(100vw - 32px));
+  }
+
+  .signin-panel {
+    padding: 28px 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signin-role-trigger,
+  .signin-role-trigger::after,
+  .signin-role-trigger svg,
+  .signin-role-submenu,
+  .signin-role-option,
+  .signin-role-option::before,
+  .signin-role-option small {
+    transition: none;
   }
 }

@@ -24,10 +24,29 @@ export class LocalRepository {
         formerKampalaFacility.name='Mulago Referral Hospital';
         changed=true;
       }
-      const hospitalOfficer=Array.isArray(saved.staff) ? saved.staff.find(item=>item.id==='STF-001') : null;
-      if (hospitalOfficer?.facilityId==='FAC-001') {
-        hospitalOfficer.facilityId='FAC-002';
-        changed=true;
+      if (Array.isArray(saved.staff)) {
+        const demoProfiles=[
+          {id:'STF-001',facilityId:'FAC-002',name:'Andrew Ogwal',username:'andrew@mukono.ug'},
+          {id:'STF-002',facilityId:'FAC-002',name:'Steve Ogwal',username:'steve@mukono.ug'},
+          {id:'STF-003',facilityId:'FAC-003',name:'Joy A',username:'joy@ubts.ug'},
+          {id:'STF-004',facilityId:'FAC-003',name:'Fortunate',username:'fortunate@admin.ug'}
+        ];
+        for (const profile of demoProfiles) {
+          const staff=saved.staff.find(item=>item.id===profile.id);
+          if (!staff) continue;
+          for (const [key,value] of Object.entries(profile)) {
+            if (staff[key]!==value) {
+              staff[key]=value;
+              changed=true;
+            }
+          }
+        }
+      }
+      for (const request of saved.requisitions||[]) {
+        if (request.staffId==='STF-002'&&request.facilityId!=='FAC-002') {
+          request.facilityId='FAC-002';
+          changed=true;
+        }
       }
       if (changed) localStorage.setItem(STORAGE_KEY,JSON.stringify(saved));
       return saved;

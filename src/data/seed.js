@@ -8,10 +8,10 @@ export function createSeedState() {
     {id:'FAC-004',name:'Jinja Referral Hospital',type:'Hospital',district:'Jinja',verified:false,hubId:'FAC-003'}
   ];
   const staff = [
-    {id:'STF-001',facilityId:'FAC-002',name:'K. Mutesi',role:'hospital_officer',verified:true},
-    {id:'STF-002',facilityId:'FAC-001',name:'A. Nambasa',role:'clinician',verified:true},
-    {id:'STF-003',facilityId:'FAC-003',name:'D. Okello',role:'hub_staff',verified:true},
-    {id:'STF-004',facilityId:'FAC-003',name:'System Administrator',role:'system_admin',verified:true},
+    {id:'STF-001',facilityId:'FAC-002',name:'Andrew Ogwal',username:'andrew@mukono.ug',role:'hospital_officer',verified:true},
+    {id:'STF-002',facilityId:'FAC-002',name:'Steve Ogwal',username:'steve@mukono.ug',role:'clinician',verified:true},
+    {id:'STF-003',facilityId:'FAC-003',name:'Joy A',username:'joy@ubts.ug',role:'hub_staff',verified:true},
+    {id:'STF-004',facilityId:'FAC-003',name:'Fortunate',username:'fortunate@admin.ug',role:'system_admin',verified:true},
     {id:'STF-005',facilityId:'FAC-004',name:'J. Wekesa',role:'hospital_officer',verified:false},
     {id:'STF-006',facilityId:'FAC-002',name:'M. Kato',role:'clinician',verified:true}
   ];
@@ -39,7 +39,7 @@ export function createSeedState() {
   }
   return {
     facilities,staff,units,requisitions:[
-      {id:'REQ-2026-0041',facilityId:'FAC-001',staffId:'STF-002',bloodType:'O-',unitsRequested:4,urgency:'urgent',status:'awaiting_facility_review',requestTime:new Date(Date.now()-32*60000).toISOString()},
+      {id:'REQ-2026-0041',facilityId:'FAC-002',staffId:'STF-002',bloodType:'O-',unitsRequested:4,urgency:'urgent',status:'awaiting_facility_review',requestTime:new Date(Date.now()-32*60000).toISOString()},
       {id:'REQ-2026-0042',facilityId:'FAC-002',staffId:'STF-006',bloodType:'A+',unitsRequested:3,urgency:'routine',status:'awaiting_hub_review',requestTime:new Date(Date.now()-85*60000).toISOString()}
     ],fulfillments:[],receivedContainers:[],scanEvents:[],alerts:[],outbox:[]
   };

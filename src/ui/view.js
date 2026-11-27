@@ -1,4 +1,5 @@
 import { BLOOD_TYPES, LOW_STOCK_THRESHOLD, NAVIGATION, PAGE_TITLES, ROLES, formatDate, formatDateTime, today } from '../domain/constants.js';
+import { DEMO_ACCOUNTS } from '../domain/demo-accounts.js';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1223,6 +1224,64 @@ function auditPage(state, reports) {
 // -----------------------------------------------------------------------
 // Main Application Shell
 // -----------------------------------------------------------------------
+// From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/loud-puma-8
+// MIT License, Copyright (c) gharsh11032000 (Harsh Gupta)
+export function renderSignIn(state) {
+  const roleOptions = DEMO_ACCOUNTS.map(({ staffId, username, password }) => {
+    const staff = state.staff.find(item => item.id === staffId);
+    const role = ROLES[staff?.role] || 'Demo account';
+    return `
+      <button type="button" class="signin-role-option" data-action="use-demo-account" data-username="${escapeHtml(username)}" data-password="${escapeHtml(password)}">
+        <span>${escapeHtml(role)}</span>
+        <small>${escapeHtml(staff?.name || 'Demo user')}</small>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <main class="signin-page">
+      <header class="signin-header">
+        <div class="signin-brand">
+          <span class="signin-brand-mark"><img src="src/ui/assets/ubts-logo.png" alt=""></span>
+          <span><strong>UBTS-Link</strong><small>Uganda Blood Services</small></span>
+        </div>
+        <div class="signin-role-menu">
+          <button type="button" class="signin-role-trigger" data-action="toggle-role-menu" aria-expanded="false" aria-controls="signin-role-options">
+            <span>Roles</span>
+            <svg viewBox="0 0 360 360" aria-hidden="true" focusable="false">
+              <path d="M325.607 79.393c-5.857-5.857-15.355-5.858-21.213.001l-139.39 139.393L25.607 79.393c-5.857-5.857-15.355-5.858-21.213.001-5.858 5.858-5.858 15.355 0 21.213l150.004 150c2.813 2.813 6.628 4.393 10.606 4.393s7.794-1.581 10.606-4.394l149.996-150c5.859-5.857 5.859-15.355.001-21.213z"></path>
+            </svg>
+          </button>
+          <div class="signin-role-submenu" id="signin-role-options" aria-label="Select a role">
+            ${roleOptions}
+          </div>
+        </div>
+      </header>
+
+      <section class="signin-panel">
+        <div class="signin-intro">
+          <span class="signin-kicker">Blood inventory &amp; coordination</span>
+          <h1>Welcome back</h1>
+          <p>Sign in to manage blood inventory, requisitions, and facility workflows.</p>
+        </div>
+        <form id="sign-in-form" class="signin-form">
+          <div class="field">
+            <label for="sign-in-username">Username</label>
+            <input id="sign-in-username" name="username" type="email" autocomplete="username" placeholder="name@facility.ug" required>
+          </div>
+          <div class="field">
+            <label for="sign-in-password">Password</label>
+            <input id="sign-in-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+          </div>
+          <div class="form-error" id="sign-in-error" role="alert"></div>
+          <button type="submit" class="btn btn-primary signin-submit">Sign in</button>
+        </form>
+      </section>
+      <p class="signin-security-note">Demo credentials are stored in client-side code and are not suitable for production authentication.</p>
+    </main>
+  `;
+}
+
 export function renderApplication({ state, session, page, query, filterBlood, filterStatus, filterTab, filterDistrict, queueFilters, lastScannedResult, reports }) {
   const pageAllowed = NAVIGATION[session.role].some(item => item[0] === page);
   const activePage = pageAllowed ? page : NAVIGATION[session.role][0][0];
@@ -1337,11 +1396,7 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
               Reset Demo
             </button>
 
-            <select class="role-picker" id="role-picker" aria-label="Switch demonstration user role">
-              ${Object.entries(ROLES).map(([role, label]) => `
-                <option value="${role}" ${session.role === role ? 'selected' : ''}>${label}</option>
-              `).join('')}
-            </select>
+            <button type="button" class="btn btn-secondary btn-small" data-action="sign-out">Sign out</button>
           </div>
         </header>
 

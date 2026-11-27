@@ -22,6 +22,7 @@ CREATE TABLE staff (
   facility_id VARCHAR(36) NOT NULL,
   full_name VARCHAR(160) NOT NULL,
   role ENUM('hospital_officer','clinician','hub_staff','system_admin') NOT NULL,
+  username VARCHAR(254) NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   verified_status BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

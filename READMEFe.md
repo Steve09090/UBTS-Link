@@ -103,7 +103,8 @@ User actions are attached through document-level delegated listeners:
 - Clicks on elements with `data-page` change pages.
 - Clicks on elements with `data-action` dispatch workflow actions such as approval, rejection, dispatch, receipt, verification, or opening/closing a dialog.
 - Form submissions are identified by form ID and sent to the corresponding application service.
-- Changes to `#role-picker` switch the active seeded role.
+- The sign-in form authenticates one of the four seeded demo accounts; the top-right Roles menu fills the selected account's credentials, and sign-out clears the saved session. Legacy role-only sessions are discarded.
+- Demo credentials are embedded in client-side code for this prototype only and do not provide production authentication.
 - Input in the inventory and availability search fields filters rendered results.
 - Pressing Escape closes an open dialog.
 
@@ -111,7 +112,7 @@ Service exceptions are displayed as error toasts for action buttons or inline fo
 
 ## 6. Styling and interaction design
 
-`styles.css` provides the core design system through CSS custom properties for medical forest greens, crimson blood accents, slate surfaces, typography, borders, and multi-layer shadows. It styles the navigation rail, top bar, page headings, metric cards, panels, tables, forms, status pills, notices, alerts, logs, dialogs, and toast messages.
+`styles.css` provides the core design system through CSS custom properties for medical brand reds, crimson accents, slate surfaces, typography, borders, and multi-layer shadows. The sign-in page layers a translucent blood donation photo behind its solid form container and uses the transparent blood-drop logo. The stylesheet also styles the navigation rail, top bar, page headings, metric cards, panels, tables, forms, status pills, notices, alerts, logs, dialogs, and toast messages.
 
 `src/ui/polish.css` adds transitions and hover/active states, a refined expandable facility card, live pulse beacons on emergency alerts, laser scan animations on the barcode station, CSS bar charts, and entry animations for dialogs and toasts. It also honors `prefers-reduced-motion` by minimizing animation and transition durations when the visitor has requested reduced motion.
 

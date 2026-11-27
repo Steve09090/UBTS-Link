@@ -1,4 +1,4 @@
-import { AUTO_REQUISITION_QUANTITY, BLOOD_TYPES, LOW_STOCK_THRESHOLD, NAVIGATION, ROLES, STORAGE_KEY } from './domain/constants.js';
+import { AUTO_REQUISITION_QUANTITY, BLOOD_TYPES, LOW_STOCK_THRESHOLD, NAVIGATION, STORAGE_KEY } from './domain/constants.js';
 import { LocalRepository } from './data/local-repository.js';
 import { AuthService } from './application/auth-service.js';
 import { AlertEngine } from './application/alert-engine.js';
@@ -8,7 +8,7 @@ import { ReportService } from './application/report-service.js';
 import { SyncEngine } from './application/sync-engine.js';
 import { BarcodeScanner } from './external/barcode-scanner.js';
 import { NotificationGateway } from './external/notification-gateway.js';
-import { renderApplication, requestDialog, unitInspectDialog } from './ui/view.js';
+import { renderApplication, renderSignIn, requestDialog, unitInspectDialog } from './ui/view.js';
 import { enhanceSelectMenus } from './ui/select-menu.js';
 import { decodeBarcodeImage, parseISBT128, generateBarcodeCanvas } from './external/isbt-scanner.js';
 
@@ -24,7 +24,7 @@ const requisitions = new RequisitionService(repository, auth, alertEngine);
 const inventory = new InventoryService(repository, auth, scanner, alertEngine, requisitions);
 const reports = new ReportService(repository, auth);
 
-let page = NAVIGATION[auth.current().role][0][0];
+let page = auth.current() ? NAVIGATION[auth.current().role][0][0] : null;
 let query = '';
 let filterBlood = 'all';
 let filterStatus = 'all';
@@ -35,6 +35,11 @@ let lastScannedResult = null;
 let toastTimer;
 
 function render() {
+  if (!auth.current()) {
+    app.innerHTML = renderSignIn(repository.state);
+    return;
+  }
+
   const expandedFacilities = new Set([...app.querySelectorAll('details[data-facility-id][open]')].map(item => item.dataset.facilityId));
   app.innerHTML = renderApplication({
     state: repository.state,
@@ -153,6 +158,40 @@ async function handleBarcodeFile(file) {
 }
 
 async function execute(action, id, verified, element) {
+  if (action === 'toggle-role-menu') {
+    const menu = element?.closest('.signin-role-menu');
+    const isOpen = menu?.classList.toggle('is-open') || false;
+    element?.setAttribute('aria-expanded', String(isOpen));
+    return;
+  }
+
+  if (action === 'use-demo-account') {
+    const form = document.getElementById('sign-in-form');
+    if (form) {
+      form.elements.username.value = element?.dataset.username || '';
+      form.elements.password.value = element?.dataset.password || '';
+      const error = form.querySelector('.form-error');
+      if (error) {
+        error.textContent = '';
+        error.classList.remove('show');
+      }
+      form.elements.password.focus();
+    }
+    const menu = element?.closest('.signin-role-menu');
+    menu?.classList.remove('is-open');
+    menu?.querySelector('[data-action="toggle-role-menu"]')?.setAttribute('aria-expanded', 'false');
+    return;
+  }
+
+  if (action === 'sign-out') {
+    auth.signOut();
+    page = null;
+    lastScannedResult = null;
+    render();
+    toast('Signed out.');
+    return;
+  }
+
   if (action === 'open-request' || action === 'quick-reorder') {
     const bloodType = element?.dataset.bloodType || 'O-';
     const session = auth.current();
@@ -428,10 +467,9 @@ async function execute(action, id, verified, element) {
 
   if (action === 'reset-demo') {
     localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem('ubts-link-demo-session');
     repository.state = repository.load();
-    auth.setRole('hospital_officer');
-    page = NAVIGATION[auth.current().role][0][0];
+    const session = auth.refreshSession();
+    page = session ? NAVIGATION[session.role][0][0] : null;
     query = '';
     filterBlood = 'all';
     filterStatus = 'all';
@@ -439,8 +477,10 @@ async function execute(action, id, verified, element) {
     filterDistrict = 'all';
     queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
     lastScannedResult = null;
-    requisitions.autoCreateLowStock();
-    alertEngine.refresh();
+    if (session) {
+      requisitions.autoCreateLowStock();
+      alertEngine.refresh();
+    }
     render();
     toast('Demo state has been restored to default seed.');
     return;
@@ -482,6 +522,12 @@ async function execute(action, id, verified, element) {
 }
 
 function handleClick(event) {
+  const openRoleMenu = document.querySelector('.signin-role-menu.is-open');
+  if (openRoleMenu && !openRoleMenu.contains(event.target)) {
+    openRoleMenu.classList.remove('is-open');
+    openRoleMenu.querySelector('[data-action="toggle-role-menu"]')?.setAttribute('aria-expanded', 'false');
+  }
+
   // Check if click was inside dropzone (and not on a button)
   const dropzone = event.target.closest('#barcode-dropzone');
   if (dropzone && !event.target.closest('button')) {
@@ -542,21 +588,6 @@ document.addEventListener('change', event => {
     }
   } else if (event.target.matches('#request-lines select[name="bloodTypes[]"]')) {
     refreshRequestLineControls(document.getElementById('request-lines'));
-  } else if (event.target.id === 'role-picker') {
-    try {
-      const session = auth.setRole(event.target.value);
-      page = NAVIGATION[session.role][0][0];
-      query = '';
-      filterBlood = 'all';
-      filterStatus = 'all';
-      filterTab = 'all';
-      filterDistrict = 'all';
-      queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
-      render();
-      toast(`Switched to: ${ROLES[session.role]}`);
-    } catch (error) {
-      toast(error.message, true);
-    }
   } else if (event.target.id === 'inventory-status-filter') {
     filterStatus = event.target.value;
     render();
@@ -612,7 +643,22 @@ document.addEventListener('submit', event => {
   const data = Object.fromEntries(new FormData(form));
 
   try {
-    if (form.id === 'intake-form') {
+    if (form.id === 'sign-in-form') {
+      const session = auth.signIn(data.username, data.password);
+      page = NAVIGATION[session.role][0][0];
+      query = '';
+      filterBlood = 'all';
+      filterStatus = 'all';
+      filterTab = 'all';
+      filterDistrict = 'all';
+      queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
+      lastScannedResult = null;
+      requisitions.autoCreateLowStock();
+      alertEngine.refresh();
+      render();
+      const staff = repository.state.staff.find(item => item.id === session.staffId);
+      toast(`Welcome, ${staff?.name || 'user'}.`);
+    } else if (form.id === 'intake-form') {
       const unit = inventory.scanIntake(data);
       render();
       toast(`Unit ${unit.barcode} (${unit.bloodType}) scanned into inventory!`);
@@ -641,7 +687,7 @@ document.addEventListener('submit', event => {
       toast(`Requisition submitted for ${requests.length} blood group${requests.length === 1 ? '' : 's'}.`);
     }
   } catch (error) {
-    const errorId = form.id === 'intake-form' ? 'intake-error' : form.id === 'movement-form' ? 'movement-error' : 'request-error';
+    const errorId = form.id === 'sign-in-form' ? 'sign-in-error' : form.id === 'intake-form' ? 'intake-error' : form.id === 'movement-form' ? 'movement-error' : 'request-error';
     const formNode = form.querySelector('.form-error') || document.getElementById(errorId);
     if (formNode) {
       formNode.textContent = error.message;
@@ -653,6 +699,15 @@ document.addEventListener('submit', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    const openRoleMenu = document.querySelector('.signin-role-menu.is-open');
+    if (openRoleMenu) {
+      openRoleMenu.classList.remove('is-open');
+      const trigger = openRoleMenu.querySelector('[data-action="toggle-role-menu"]');
+      trigger?.setAttribute('aria-expanded', 'false');
+      trigger?.focus();
+    }
+  }
   if (event.key === 'Escape' && dialogRoot.firstElementChild) {
     closeDialog();
   }
@@ -672,6 +727,8 @@ window.addEventListener('ubts:sync', event => {
 
 const sync = new SyncEngine(repository, () => render());
 sync.start();
-requisitions.autoCreateLowStock();
-alertEngine.refresh();
+if (auth.current()) {
+  requisitions.autoCreateLowStock();
+  alertEngine.refresh();
+}
 render();
