@@ -32,6 +32,7 @@ let filterTab = 'all';
 let filterDistrict = 'all';
 let queueFilters = { bloodType: 'all', urgency: 'all', requestedWithin: 'all', facilityId: 'all', sort: 'newest' };
 let lastScannedResult = null;
+let lastSyncAt = new Date().toISOString();
 let toastTimer;
 
 function render() {
@@ -52,7 +53,8 @@ function render() {
     filterDistrict,
     queueFilters,
     lastScannedResult,
-    reports
+    reports,
+    lastSyncAt
   });
 
   app.querySelectorAll('details[data-facility-id]').forEach(item => {
@@ -721,6 +723,7 @@ document.addEventListener('keydown', event => {
 });
 
 window.addEventListener('ubts:sync', event => {
+  lastSyncAt = event.detail?.at || new Date().toISOString();
   if (event.detail?.source === 'another-tab') repository.reload();
   render();
 });

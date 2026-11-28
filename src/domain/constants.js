@@ -12,7 +12,7 @@ export const ROLES = {
 export const NAVIGATION = {
   hospital_officer: [
     ['overview','⌂','Local dashboard'],['inventory','▤','Hospital stock'],['scan','⌕','Hospital scan app'],
-    ['requisitions','↗','Requisitions'],['alerts','!','Alerts'],['reports','▥','Reports & audit']
+    ['hub-stock','◫','UBTS hub stock'],['requisitions','↗','Requisitions'],['alerts','!','Alerts'],['reports','▥','Reports & audit']
   ],
   clinician: [['availability','⌕','Find availability'],['clinician-scan','⌕','Clinician scan app'],['requisitions','↗','My requisitions'],['alerts','!','Alerts']],
   hub_staff: [
@@ -22,7 +22,7 @@ export const NAVIGATION = {
   system_admin: [['facilities','◎','Facility verification'],['availability','⌕','Facility search'],['audit','◷','Audit trail']]
 };
 export const PAGE_TITLES = {
-  overview:'Local stock dashboard',inventory:'Blood unit inventory',scan:'Hospital scan app',
+  overview:'Local stock dashboard',inventory:'Blood unit inventory',scan:'Hospital scan app','hub-stock':'UBTS hub stock (live)',
   requisitions:'Requisition requests',alerts:'Stock and expiry alerts',reports:'Reports and audit',
   availability:'Cross-facility availability','clinician-scan':'Clinician scan app',hub:'UBTS hub dashboard',requests:'Requisition approvals',
   facilities:'Facility and staff verification',audit:'System audit trail'
