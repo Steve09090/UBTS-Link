@@ -1138,7 +1138,7 @@ function hubStockPage(state, session, lastSyncAt) {
         <td>${transit}</td>
         <td>${held}</td>
         <td>${level}</td>
-        <td>${available > 0 ? `<button class="btn btn-reorder" data-action="quick-reorder" data-blood-type="${type}">Request ${type}</button>` : '<span class="pill info">Unavailable</span>'}</td>
+        <td>${hub.verified && available > 0 ? `<button class="btn btn-reorder" data-action="quick-reorder" data-blood-type="${type}">Request ${type}</button>` : '<span class="pill info">Unavailable</span>'}</td>
       </tr>
     `;
   }).join('');
@@ -1146,8 +1146,10 @@ function hubStockPage(state, session, lastSyncAt) {
   return `
     ${heading('UBTS Supply Visibility', 'UBTS Hub Stock', `${escapeHtml(hub.name)} · Live, read-only view of the inventory held by UBTS Hub Staff`, `
       <span class="live-indicator" title="Updates automatically whenever hub stock changes"><span class="live-dot"></span><span>Live · synced ${escapeHtml(syncedAt)}</span></span>
-      <button class="btn btn-primary btn-small" data-action="open-request">＋ New Requisition</button>
+      ${hub.verified ? '<button class="btn btn-primary btn-small" data-action="open-request">＋ New Requisition</button>' : ''}
     `)}
+
+    ${hub.verified ? '' : `<div class="alert-banner warning"><div style="display:flex; align-items:center; gap:8px;"><span style="display:flex;">${ICONS.warning}</span><strong>${escapeHtml(hub.name)} is not verified; requisitions to this hub are unavailable.</strong></div></div>`}
 
     <section class="metrics">
       ${metric('Available Safe Stock', safe.length, 'Screened, unexpired units at the hub')}
