@@ -1153,7 +1153,7 @@ function hubStockPage(state, session, lastSyncAt) {
       ${metric('Available Safe Stock', safe.length, 'Screened, unexpired units at the hub')}
       ${metric('Expiring Within 7 Days', expiring.length, 'Hub units nearing expiry', expiring.length ? 'warning' : '')}
       ${metric('In Transit / Quarantined', quarantined.length + inTransit.length, `${inTransit.length} in transit · ${quarantined.length} quarantined`)}
-      ${metric('Total Hub Stock', hubUnits.filter(unit => !['dispensed', 'expired'].includes(unit.status)).length, `Last hub stock movement: ${lastMovement ? formatDateTime(lastMovement) : '—'}`)}
+      ${metric('Total Hub Stock', hubUnits.filter(unit => !['dispensed', 'expired', 'in_transit'].includes(unit.status)).length, `Last hub stock movement: ${lastMovement ? formatDateTime(lastMovement) : '—'}`)}
     </section>
 
     ${panel(`${escapeHtml(hub.name)} Stock by Blood Group`, 'Counts update in real time as UBTS Hub Staff dispatch or receive units', `
