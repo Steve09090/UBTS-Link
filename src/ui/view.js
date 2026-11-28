@@ -92,6 +92,7 @@ const metricIcons = {
   'Network Stock Alerts': ICONS.alerts,
   'Available Safe Stock': ICONS.droplet,
   'Expired / Unavailable': ICONS.warning,
+  'In Transit / Quarantined': ICONS.warning,
   'Requisition Records': ICONS.requisitions
 };
 
@@ -1094,6 +1095,93 @@ function hubPage(state, session) {
 }
 
 // -----------------------------------------------------------------------
+// Linked UBTS Hub Stock (read-only, live view for hospital officers)
+// -----------------------------------------------------------------------
+function hubStockPage(state, session, lastSyncAt) {
+  const facility = state.facilities.find(item => item.id === session.facilityId);
+  const hub = state.facilities.find(item => item.id === facility?.hubId && item.type === 'UBTS Hub');
+  if (!hub) {
+    return `
+      ${heading('UBTS Supply Visibility', 'UBTS Hub Stock', `${escapeHtml(facility?.name || 'Hospital')} is not linked to a UBTS hub.`)}
+      ${panel('Hub Stock', '', '<div class="empty">No linked UBTS hub is configured for this facility.</div>')}
+    `;
+  }
+
+  const sevenDays = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const hubUnits = state.units.filter(unit => unit.facilityId === hub.id);
+  const safe = hubUnits.filter(unit => unit.status === 'in_stock' && unit.viralTestStatus === 'negative' && unit.expiryDate > today());
+  const quarantined = hubUnits.filter(unit => unit.status === 'quarantined' || (unit.status === 'in_stock' && unit.viralTestStatus !== 'negative'));
+  const inTransit = hubUnits.filter(unit => unit.status === 'in_transit');
+  const expiring = safe.filter(unit => unit.expiryDate <= sevenDays);
+  const hubMovements = [
+    ...state.scanEvents.filter(event => event.facilityId === hub.id).map(event => event.timestamp),
+    ...state.fulfillments.filter(item => item.facilityId === hub.id).flatMap(item => [item.dispatchTime, item.receivingTime])
+  ].filter(Boolean).sort();
+  const lastMovement = hubMovements[hubMovements.length - 1];
+  const syncedAt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(lastSyncAt ? new Date(lastSyncAt) : new Date());
+
+  const rows = BLOOD_TYPES.map(type => {
+    const available = safe.filter(unit => unit.bloodType === type).length;
+    const exp = expiring.filter(unit => unit.bloodType === type).length;
+    const transit = inTransit.filter(unit => unit.bloodType === type).length;
+    const held = quarantined.filter(unit => unit.bloodType === type).length;
+    const level = available === 0
+      ? '<span class="pill bad">Out of stock</span>'
+      : available <= LOW_STOCK_THRESHOLD
+        ? '<span class="pill warn">Limited</span>'
+        : '<span class="pill good">Available</span>';
+    return `
+      <tr>
+        <td>${bloodBadge(type)}</td>
+        <td class="qty">${available} units</td>
+        <td>${exp > 0 ? `<span class="pill warn">${exp} exp ≤7d</span>` : '<span class="pill info">0</span>'}</td>
+        <td>${transit}</td>
+        <td>${held}</td>
+        <td>${level}</td>
+        <td>${hub.verified && available > 0 ? `<button class="btn btn-reorder" data-action="quick-reorder" data-blood-type="${type}">Request ${type}</button>` : '<span class="pill info">Unavailable</span>'}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    ${heading('UBTS Supply Visibility', 'UBTS Hub Stock', `${escapeHtml(hub.name)} · Live, read-only view of the inventory held by UBTS Hub Staff`, `
+      <span class="live-indicator" title="Updates automatically whenever hub stock changes"><span class="live-dot"></span><span>Live · synced ${escapeHtml(syncedAt)}</span></span>
+      ${hub.verified ? '<button class="btn btn-primary btn-small" data-action="open-request">＋ New Requisition</button>' : ''}
+    `)}
+
+    ${hub.verified ? '' : `<div class="alert-banner warning"><div style="display:flex; align-items:center; gap:8px;"><span style="display:flex;">${ICONS.warning}</span><strong>${escapeHtml(hub.name)} is not verified; requisitions to this hub are unavailable.</strong></div></div>`}
+
+    <section class="metrics">
+      ${metric('Available Safe Stock', safe.length, 'Screened, unexpired units at the hub')}
+      ${metric('Expiring Within 7 Days', expiring.length, 'Hub units nearing expiry', expiring.length ? 'warning' : '')}
+      ${metric('In Transit / Quarantined', quarantined.length + inTransit.length, `${inTransit.length} in transit · ${quarantined.length} quarantined`)}
+      ${metric('Total Hub Stock', hubUnits.filter(unit => !['dispensed', 'expired', 'in_transit'].includes(unit.status)).length, `Last hub stock movement: ${lastMovement ? formatDateTime(lastMovement) : '—'}`)}
+    </section>
+
+    ${panel(`${escapeHtml(hub.name)} Stock by Blood Group`, 'Counts update in real time as UBTS Hub Staff dispatch or receive units', `
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Available</th>
+              <th>Expiring 7d</th>
+              <th>In Transit</th>
+              <th>Quarantined</th>
+              <th>Level</th>
+              <th>Request</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </div>
+    `)}
+  `;
+}
+
+// -----------------------------------------------------------------------
 // 7. Alerts Page
 // -----------------------------------------------------------------------
 function alertsPage(state, session) {
@@ -1282,7 +1370,7 @@ export function renderSignIn(state) {
   `;
 }
 
-export function renderApplication({ state, session, page, query, filterBlood, filterStatus, filterTab, filterDistrict, queueFilters, lastScannedResult, reports }) {
+export function renderApplication({ state, session, page, query, filterBlood, filterStatus, filterTab, filterDistrict, queueFilters, lastScannedResult, reports, lastSyncAt }) {
   const pageAllowed = NAVIGATION[session.role].some(item => item[0] === page);
   const activePage = pageAllowed ? page : NAVIGATION[session.role][0][0];
   const currentFacility = state.facilities.find(item => item.id === session.facilityId);
@@ -1304,6 +1392,7 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
     requests: () => requestsPage(state, session, filterTab, queueFilters),
     availability: () => availabilityPage(state, query, filterDistrict),
     hub: () => hubPage(state, session),
+    'hub-stock': () => hubStockPage(state, session, lastSyncAt),
     alerts: () => alertsPage(state, session),
     reports: () => reportsPage(state, session, reports),
     facilities: () => facilitiesPage(state),
@@ -1319,7 +1408,7 @@ export function renderApplication({ state, session, page, query, filterBlood, fi
   }).format(new Date());
 
   const links = NAVIGATION[session.role].map(([id, legacyIcon, label]) => {
-    const iconSvg = ICONS[id] || (id === 'clinician-scan' ? ICONS.scan : ICONS.overview);
+    const iconSvg = ICONS[id] || (id === 'clinician-scan' ? ICONS.scan : id === 'hub-stock' ? ICONS.hub : ICONS.overview);
     let badgeHtml = '';
     if (id === 'alerts' && activeAlertsCount > 0) {
       badgeHtml = `<span class="nav-badge alert">${activeAlertsCount}</span>`;
